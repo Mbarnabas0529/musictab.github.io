@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Online Hangoló - TabHunter</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  
+  <style>
+    :root {
+      --bg: #121212;
+      --panel: #181818;
+      --text: #ffffff;
+      --muted: #b3b3b3;
+      --accent: #1db954; /* Spotify Zöld a hangoláshoz */
+      --danger: #ff4d4d; /* Piros, ha hamis */
+      --radius: 8px;
+    }
+
+    * { box-sizing: border-box; }
+    
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* --- Header --- */
+    header {
+      background: rgba(18, 18, 18, 0.95);
+      padding: 16px 32px;
+      display: flex;
+      align-items: center;
+      border-bottom: 1px solid #333;
+    }
+
+    .back-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      text-decoration: none;
+      font-weight: 600;
+      transition: color 0.2s;
+    }
+    .back-btn:hover { color: var(--text); }
+    
+    .header-title {
+      flex: 1;
+      text-align: center;
+      font-size: 18px;
+      font-weight: 700;
+      margin-right: 60px; /* Kompenzálja a vissza gombot */
+    }
+
+    /* --- Main Tuner UI --- */
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      position: relative;
+    }
+
+    /* Vizualizációs kör */
+    .tuner-circle {
+      width: 300px;
+      height: 300px;
+      border-radius: 50%;
+      border: 8px solid #333;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 40px rgba(0,0,0,0.5);
+      transition: border-color 0.2s, box-shadow 0.2s;
+      background: #1a1a1a;
+    }
+
+    .tuner-circle.in-tune {
+      border-color: var(--accent);
+      box-shadow: 0 0 60px rgba(29, 185, 84, 0.4);
+    }
+    
+    .tuner-circle.out-tune {
+      border-color: var(--danger);
+      box-shadow: 0 0 60px rgba(255, 77, 77, 0.3);
+    }
+
+    /* Hangjegy kijelző */
+    .note-display {
+      font-size: 80px;
+      font-weight: 900;
+      margin-top: -20px;
+    }
+    .frequency {
+      font-size: 16px;
+      color: var(--muted);
+      font-family: monospace;
+      margin-top: 5px;
+    }
+
+    /* Mutató (Gauge Needle) */
+    .needle-wrapper {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      pointer-events: none;
+    }
+    
+    .needle {
+      width: 4px;
+      height: 40px;
+      background: var(--text);
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform-origin: bottom center;
+      transform: translateX(-50%) rotate(0deg); /* Ez fog forogni */
+      border-radius: 2px;
+      transition: transform 0.1s linear, background 0.2s;
+    }
+    
+    /* Skála */
+    .scale {
+      position: absolute;
+      top: 20px;
+      width: 100%;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .scale span { position: absolute; }
+    .scale .left { left: 60px; }
+    .scale .center { left: 50%; transform: translateX(-50%); color: var(--accent); font-weight: bold; }
+    .scale .right { right: 60px; }
+
+    /* Állapot szöveg */
+    .status-text {
+      margin-top: 30px;
+      font-size: 18px;
+      font-weight: 600;
+      height: 24px;
+      color: var(--muted);
+    }
+
+    /* Start gomb */
+    .start-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.85);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+      backdrop-filter: blur(5px);
+    }
+
+    .btn-start {
+      background: var(--accent);
+      color: #000;
+      border: none;
+      padding: 16px 40px;
+      border-radius: 500px;
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .btn-start:hover {
+      transform: scale(1.05);
+      box-shadow: 0 0 20px rgba(29, 185, 84, 0.6);
+    }
+
+    /* Standard hangolás segédlet */
+    .strings {
+      display: flex;
+      gap: 10px;
+      margin-top: 40px;
+    }
+    .string-badge {
+      background: #282828;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      color: var(--muted);
+      border: 1px solid #333;
+    }
+    .string-badge.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(29, 185, 84, 0.1);
+    }
+
+  </style>
+</head>
+<body>
+
+  <header>
+    <a href="../tabs/index.html" class="back-btn">
+      <i class="fa-solid fa-arrow-left"></i> Kilépés
+    </a>
+    <div class="header-title">Gitár Hangoló</div>
+  </header>
+
+  <main>
+    <div class="tuner-circle" id="tunerCircle">
+      <div class="scale">
+        <span class="left">b (mély)</span>
+        <span class="center"><i class="fa-solid fa-caret-up"></i></span>
+        <span class="right"># (magas)</span>
+      </div>
+
+      <div class="needle-wrapper" style="transform: rotate(0deg);" id="needleWrapper">
+        <div class="needle" id="needle"></div>
+      </div>
+
+      <div class="note-display" id="noteDisplay">--</div>
+      <div class="frequency" id="freqDisplay">0 Hz</div>
+    </div>
+
+    <div class="status-text" id="statusText">Penesd meg a húrt...</div>
+
+    <div class="strings">
+      <div class="string-badge" data-note="E2">E</div>
+      <div class="string-badge" data-note="A2">A</div>
+      <div class="string-badge" data-note="D3">D</div>
+      <div class="string-badge" data-note="G3">G</div>
+      <div class="string-badge" data-note="B3">B</div>
+      <div class="string-badge" data-note="E4">e</div>
+    </div>
+
+    <div class="start-overlay" id="startOverlay">
+      <h2 style="margin-bottom:20px;">Engedélyezd a mikrofont</h2>
+      <button class="btn-start" id="startBtn">
+        <i class="fa-solid fa-microphone"></i> HANGOLÓ INDÍTÁSA
+      </button>
+    </div>
+  </main>
+
+  <script>
+    // --- AUDIO LOGIC & PITCH DETECTION ---
+    
+    const noteStrings = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    let audioContext = null;
+    let analyser = null;
+    let mediaStreamSource = null;
+    let isTuning = false;
+    let buflen = 2048;
+    let buf = new Float32Array(buflen);
+
+    // UI Elemek
+    const startOverlay = document.getElementById('startOverlay');
+    const startBtn = document.getElementById('startBtn');
+    const noteDisplay = document.getElementById('noteDisplay');
+    const freqDisplay = document.getElementById('freqDisplay');
+    const statusText = document.getElementById('statusText');
+    const needleWrapper = document.getElementById('needleWrapper');
+    const tunerCircle = document.getElementById('tunerCircle');
+    const stringBadges = document.querySelectorAll('.string-badge');
+
+    startBtn.addEventListener('click', startTuner);
+
+    async function startTuner() {
+      try {
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        
+        mediaStreamSource = audioContext.createMediaStreamSource(stream);
+        analyser = audioContext.createAnalyser();
+        analyser.fftSize = 2048;
+        mediaStreamSource.connect(analyser);
+        
+        isTuning = true;
+        startOverlay.style.display = 'none';
+        updatePitch();
+      } catch (err) {
+        console.error(err);
+        alert("Nem sikerült elérni a mikrofont. Kérlek engedélyezd a böngészőben!");
+      }
+    }
+
+    // Auto-korreláció algoritmus (sokkal pontosabb gitárhoz, mint az FFT)
+    function autoCorrelate(buf, sampleRate) {
+      let SIZE = buf.length;
+      let rms = 0;
+
+      // Hangerő (RMS) számítás, hogy kiszűrjük a zajt
+      for (let i = 0; i < SIZE; i++) {
+        let val = buf[i];
+        rms += val * val;
+      }
+      rms = Math.sqrt(rms / SIZE);
+      
+      if (rms < 0.01) return -1; // Túl halk (csend)
+
+      // Vágjuk le a jel elejét/végét a pontosságért
+      let r1 = 0, r2 = SIZE - 1, thres = 0.2;
+      for (let i = 0; i < SIZE / 2; i++) {
+        if (Math.abs(buf[i]) < thres) { r1 = i; break; }
+      }
+      for (let i = 1; i < SIZE / 2; i++) {
+        if (Math.abs(buf[SIZE - i]) < thres) { r2 = SIZE - i; break; }
+      }
+
+      buf = buf.slice(r1, r2);
+      SIZE = buf.length;
+
+      let c = new Array(SIZE).fill(0);
+      for (let i = 0; i < SIZE; i++) {
+        for (let j = 0; j < SIZE - i; j++) {
+          c[i] = c[i] + buf[j] * buf[j + i];
+        }
+      }
+
+      let d = 0; while (c[d] > c[d + 1]) d++;
+      let maxval = -1, maxpos = -1;
+      for (let i = d; i < SIZE; i++) {
+        if (c[i] > maxval) {
+          maxval = c[i];
+          maxpos = i;
+        }
+      }
+      let T0 = maxpos;
+
+      // Interpoláció a még nagyobb pontosságért
+      let x1 = c[T0 - 1], x2 = c[T0], x3 = c[T0 + 1];
+      let a = (x1 + x3 - 2 * x2) / 2;
+      let b = (x3 - x1) / 2;
+      if (a) T0 = T0 - b / (2 * a);
+
+      return sampleRate / T0;
+    }
+
+    function noteFromPitch(frequency) {
+      const noteNum = 12 * (Math.log(frequency / 440) / Math.log(2));
+      return Math.round(noteNum) + 69;
+    }
+
+    function frequencyFromNoteNumber(note) {
+      return 440 * Math.pow(2, (note - 69) / 12);
+    }
+
+    function centsOffFromPitch(frequency, note) {
+      return Math.floor(1200 * Math.log(frequency / frequencyFromNoteNumber(note)) / Math.log(2));
+    }
+
+    function updatePitch() {
+      analyser.getFloatTimeDomainData(buf);
+      let ac = autoCorrelate(buf, audioContext.sampleRate);
+
+      if (ac === -1) {
+        // Csend van / zaj
+        tunerCircle.className = "tuner-circle"; // alap
+        // Nem reseteljük a kijelzőt azonnal, hogy olvasható maradjon az utolsó hang
+      } else {
+        let pitch = ac;
+        let note = noteFromPitch(pitch);
+        let noteName = noteStrings[note % 12];
+        let cents = centsOffFromPitch(pitch, note);
+        
+        // Kijelző frissítése
+        noteDisplay.innerText = noteName;
+        freqDisplay.innerText = Math.round(pitch) + " Hz";
+
+        // Mutató mozgatása (-50 centtől +50 centig skálázva)
+        // A mutató wrapper-ét forgatjuk. 0 deg a közép.
+        // Ha cents = -50, akkor -45 fok. Ha +50, akkor +45 fok.
+        let rotation = cents * 1.5; // Érzékenység
+        if(rotation > 60) rotation = 60;
+        if(rotation < -60) rotation = -60;
+        
+        needleWrapper.style.transform = `rotate(${rotation}deg)`;
+
+        // Vizuális visszajelzés (Színek)
+        if (Math.abs(cents) < 5) {
+          // TÖKÉLETES
+          tunerCircle.className = "tuner-circle in-tune";
+          statusText.innerText = "Tökéletes";
+          statusText.style.color = "var(--accent)";
+        } else {
+          // HAMIS
+          tunerCircle.className = "tuner-circle out-tune";
+          if(cents < 0) {
+            statusText.innerText = "Túl mély";
+            statusText.style.color = "var(--danger)";
+          } else {
+            statusText.innerText = "Túl magas";
+            statusText.style.color = "var(--danger)";
+          }
+        }
+
+        // Standard húrok kiemelése
+        // E2=40, A2=45, D3=50, G3=55, B3=59, E4=64
+        stringBadges.forEach(badge => badge.classList.remove('active'));
+        if(noteName === "E" && (note === 40 || note === 64 || note === 52)) highlightString("E");
+        if(noteName === "A") highlightString("A");
+        if(noteName === "D") highlightString("D");
+        if(noteName === "G") highlightString("G");
+        if(noteName === "B") highlightString("B");
+      }
+
+      if (isTuning) {
+        requestAnimationFrame(updatePitch);
+      }
+    }
+
+    function highlightString(char) {
+      stringBadges.forEach(badge => {
+        if(badge.innerText === char || badge.innerText === char.toLowerCase()) {
+          badge.classList.add('active');
+        }
+      });
+    }
+
+  </script>
+</body>
+</html>

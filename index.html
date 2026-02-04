@@ -1,0 +1,853 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Guitar Tabs - Library</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  
+  <style>
+    :root {
+      /* Színpaletta */
+      --bg: #121212;            
+      --panel: #181818;        
+      --sidebar: #000000;      
+      --text: #ffffff;
+      --muted: #b3b3b3;
+      --border: #282828;
+      --radius: 8px;
+      
+      /* Kategória színek */
+      --color-metal: #ff0000;
+      --color-rock: #22c55e;
+      --color-acoustic: #eab308;
+      --color-blues: #3b82f6;
+      --color-jazz: #a855f7;
+    }
+
+    * { box-sizing: border-box; }
+    
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    a { text-decoration: none; color: inherit; cursor: pointer; }
+
+    /* --- Layout --- */
+    .app {
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      grid-template-rows: 64px 1fr;
+      grid-template-areas:
+        "sidebar header"
+        "sidebar main";
+      height: 100vh;
+    }
+
+    /* --- Sidebar --- */
+    aside {
+      grid-area: sidebar;
+      background: var(--sidebar);
+      padding: 24px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 12px;
+      margin-bottom: 10px;
+    }
+
+    .logo i { font-size: 28px; color: var(--text); }
+    .logo .name { font-weight: 700; font-size: 20px; color: var(--text); }
+
+    .nav { display: flex; flex-direction: column; gap: 8px; }
+
+    .category-link {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      color: var(--muted);
+      border-radius: 4px;
+      font-weight: 600;
+      font-size: 14px;
+      transition: all 0.2s;
+    }
+
+    .category-link:hover, .category-link.active {
+      color: var(--text);
+      background: #282828;
+    }
+    
+    .category-link i { width: 20px; text-align: center; }
+
+    /* --- Header --- */
+    header {
+      grid-area: header;
+      background: rgba(18, 18, 18, 0.95);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 32px;
+      z-index: 10;
+    }
+
+    .search {
+      background: #242424;
+      border-radius: 500px;
+      display: flex;
+      align-items: center;
+      padding: 8px 16px;
+      width: 360px;
+      color: var(--muted);
+    }
+    
+    .search:focus-within { color: var(--text); box-shadow: 0 0 0 2px var(--text); }
+    .search input {
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 14px;
+      margin-left: 10px;
+      flex: 1;
+      outline: none;
+    }
+
+    .actions .btn {
+      background: var(--text);
+      color: var(--bg);
+      font-weight: 700;
+      padding: 12px 24px;
+      border-radius: 500px;
+      font-size: 14px;
+      transition: transform 0.1s;
+    }
+    .actions .btn:hover { transform: scale(1.04); }
+
+    /* --- Main Content --- */
+    main {
+      grid-area: main;
+      background: linear-gradient(180deg, #202020 0%, var(--bg) 100%);
+      padding: 24px 32px;
+      overflow-y: auto;
+      position: relative;
+    }
+
+    /* Views kezelése (Grid vs Album nézet) */
+    .view-section {
+      display: none; /* Alapból rejtett */
+      animation: fadeIn 0.3s ease;
+    }
+    .view-section.active-view {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .title-row h1 {
+      font-size: 32px;
+      margin: 0 0 24px 0;
+      font-weight: 700;
+    }
+
+    /* Grid layout az Albumoknak */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 24px;
+    }
+
+    /* --- CARD DESIGN (Album) --- */
+    .card {
+      background: var(--panel);
+      padding: 16px;
+      border-radius: var(--radius);
+      transition: background 0.3s ease;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      cursor: pointer;
+      text-decoration: none;
+      overflow: hidden;
+    }
+
+    .card:hover { background: #282828; }
+
+    /* KÉP KERET MODOSÍTVA */
+    .card-img {
+      width: 100%;
+      aspect-ratio: 1/1;
+      background: #333; /* Ha nincs kép, ez látszik */
+      border-radius: 4px;
+      box-shadow: 0 8px 16px rgba(0,0,0,0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 8px;
+      position: relative;
+      padding: 0; /* Fontos, hogy a kép kitöltse */
+      overflow: hidden;
+    }
+
+    .card-img img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover; /* Így nem torzul a kép */
+      transition: transform 0.3s ease;
+    }
+
+    .card:hover .card-img img {
+      transform: scale(1.05); /* Kicsit ráközelít ha ráviszed az egeret */
+    }
+    
+    /* Neon keret animáció */
+    @keyframes borderRotate {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: var(--radius);
+      padding: 2px;
+      background: linear-gradient(90deg, transparent, var(--glow-color, white), transparent);
+      background-size: 200% 100%;
+      animation: borderRotate 8s linear infinite;
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+      opacity: 0.7;
+    }
+
+    /* Kategória stílusok */
+    .card[data-category="metal"] { --glow-color: var(--color-metal); }
+    .card[data-category="rock"] { --glow-color: var(--color-rock); }
+    .card[data-category="acoustic"] { --glow-color: var(--color-acoustic); }
+    .card[data-category="blues"] { --glow-color: var(--color-blues); }
+    .card[data-category="toolkit"] { --glow-color: #fff; }
+
+    .card h3 { font-size: 16px; font-weight: 700; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+    .card p { font-size: 13px; color: var(--muted); margin: 0; }
+
+    /* --- ALBUM DETAIL VIEW STYLES --- */
+    #album-view {
+      background: transparent;
+    }
+
+    .album-header {
+      display: flex;
+      align-items: flex-end;
+      gap: 24px;
+      margin-bottom: 32px;
+      padding-bottom: 24px;
+    }
+
+    /* NAGY ALBUM BORÍTÓ MODOSÍTVA */
+    .album-header-img {
+      width: 200px;
+      height: 200px;
+      background: #333;
+      box-shadow: 0 4px 60px rgba(0,0,0,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden; /* Fontos */
+      padding: 0;
+    }
+
+    .album-header-img img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .album-info h4 { font-size: 14px; font-weight: 700; text-transform: uppercase; margin: 0 0 8px 0; }
+    .album-info h1 { font-size: 48px; font-weight: 900; margin: 0 0 16px 0; line-height: 1; }
+    .album-info p { color: var(--muted); font-size: 14px; font-weight: 600; margin: 0; }
+
+    /* Tracklist táblázat */
+    .track-list { display: flex; flex-direction: column; }
+
+    .track-header {
+      display: grid;
+      grid-template-columns: 40px 1fr 100px;
+      padding: 0 16px 12px 16px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .track-row {
+      display: grid;
+      grid-template-columns: 40px 1fr 100px;
+      padding: 12px 16px;
+      border-radius: 4px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 14px;
+      transition: background 0.2s;
+    }
+
+    .track-row:hover { background: rgba(255,255,255,0.1); color: var(--text); }
+
+    .track-row .num { font-size: 16px; display: flex; align-items: center; }
+    .track-row .title { color: var(--text); font-weight: 500; font-size: 16px; }
+    .track-row .title span { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; font-weight: 400; }
+    
+    .track-row .action { text-align: right; }
+    .btn-play { 
+      border: 1px solid var(--muted); 
+      padding: 4px 12px; 
+      border-radius: 20px; 
+      font-size: 12px; 
+      text-transform: uppercase;
+    }
+    .track-row:hover .btn-play { border-color: var(--text); background: var(--text); color: black; }
+
+    /* Vissza gomb */
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 20px;
+      background: rgba(0,0,0,0.3);
+      padding: 8px 16px;
+      border-radius: 30px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .back-btn:hover { background: rgba(255,255,255,0.1); }
+
+    @media (max-width: 768px) {
+      .app { grid-template-columns: 1fr; grid-template-areas: "header" "main"; }
+      aside { display: none; }
+      .search { width: 100%; }
+      .album-header { flex-direction: column; align-items: center; text-align: center; gap: 16px; }
+      .album-header-img { width: 160px; height: 160px; }
+      .album-info h1 { font-size: 32px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  
+  <aside>
+    <a href="#" class="logo" onclick="goHome()">
+      <i class="fa-solid fa-guitar"></i>
+      <span class="name">TabHunter</span>
+    </a>
+
+    <nav class="nav">
+      <div class="section-title" style="color:var(--muted); font-size:12px; font-weight:700; margin-bottom:10px; padding-left:16px;">GYŰJTEMÉNY</div>
+      
+      <a href="#" class="category-link active" data-filter="all" onclick="goHome()">
+        <i class="fa-solid fa-layer-group"></i> Könyvtár
+      </a>
+      <a href="#" class="category-link" data-filter="metal">
+        <i class="fa-solid fa-skull" style="color:var(--color-metal)"></i> Metal
+      </a>
+      <a href="#" class="category-link" data-filter="rock">
+        <i class="fa-solid fa-bolt" style="color:var(--color-rock)"></i> Rock
+      </a>
+      <a href="#" class="category-link" data-filter="acoustic">
+        <i class="fa-solid fa-plug-circle-xmark" style="color:var(--color-acoustic)"></i> Akusztikus
+      </a>
+      <a href="#" class="category-link" data-filter="blues">
+        <i class="fa-solid fa-wine-glass" style="color:var(--color-blues)"></i> Blues
+      </a>
+    </nav>
+  </aside>
+
+  <header>
+    <div class="search">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input type="search" placeholder="Album vagy előadó keresése..." />
+    </div>
+    <div class="actions">
+      <a href="#" class="btn">Profi Mód</a>
+    </div>
+  </header>
+
+  <main>
+    
+    <div id="library-view" class="view-section active-view">
+      <div class="title-row">
+        <h1 id="page-title">Albumok</h1>
+      </div>
+
+      <section class="grid">
+        
+        <div class="card" data-category="metal" data-album="metallica_mop">
+          <div class="card-img">
+            <img src="kepek/masterofpuppets.jpg" alt="Master of Puppets" onerror="this.style.display='none';">
+          </div>
+          <h3>Master of Puppets</h3>
+          <p>Metallica • 1986</p>
+        </div>
+        
+        <div class="card" data-category="metal" data-album="synestia_edda">
+          <div class="card-img">
+            <img src="kepek/thepoeticedda.jpg" alt="The Poetic Edda" onerror="this.style.display='none';">
+          </div>
+          <h3>The Poetic Edda</h3>
+          <p>Synestia & Disembodied Tyrant • 2024</p>
+        </div>
+
+        <div class="card" data-category="metal" data-album="blade_rotten">
+          <div class="card-img">
+            <img src="kepek/rotten.jpg" alt="Rotten in Loneliness" onerror="this.style.display='none';">
+          </div>
+          <h3>Rotten in Loneliness</h3>
+          <p>Blade and Bath • 2021</p>
+        </div>
+
+        <div class="card" data-category="metal" data-album="ghost_loather">
+          <div class="card-img">
+            <img src="kepek/selfloather.jpg" alt="Self Loather" onerror="this.style.display='none';">
+          </div>
+          <h3>Self Loather</h3>
+          <p>Ghost Bath • 2021</p>
+        </div>
+
+        <div class="card" data-category="metal" data-album="p4_scrapes">
+          <div class="card-img">
+            <img src="kepek/scrapes.jpg" alt="Scrapes from the Past" onerror="this.style.display='none';">
+          </div>
+          <h3>Scrapes from the Past</h3>
+          <p>Psychonaut 4 • 2022</p>
+        </div>
+
+        <div class="card" data-category="rock" data-album="tfk_end">
+          <div class="card-img">
+            <img src="kepek/theendiswherewebegin.jpg" alt="The End Is Where We Begin" onerror="this.style.display='none';">
+          </div>
+          <h3>The End Is Where We Begin</h3>
+          <p>Thousand Foot Krutch • 2012</p>
+        </div>
+
+        <div class="card" data-category="metal" data-album="bfmv_fever">
+          <div class="card-img">
+            <img src="kepek/fever.jpg" alt="Fever" onerror="this.style.display='none';">
+          </div>
+          <h3>Fever</h3>
+          <p>Bullet For My Valentine • 2010</p>
+        </div>
+
+        <div class="card" data-category="metal" data-album="bfmv_poison">
+          <div class="card-img">
+            <img src="kepek/thepoison.jpg" alt="The Poison" onerror="this.style.display='none';">
+          </div>
+          <h3>The Poison</h3>
+          <p>Bullet For My Valentine • 2005</p>
+        </div>
+
+        <div class="card" data-category="metal" data-album="slipknot_ahig">
+          <div class="card-img">
+            <img src="kepek/allhopeisgone.jpg" alt="All Hope Is Gone" onerror="this.style.display='none';">
+          </div>
+          <h3>All Hope Is Gone</h3>
+          <p>Slipknot • 2008</p>
+        </div>
+
+        <div class="card" data-category="metal" data-album="guryong_baekdu">
+          <div class="card-img">
+            <img src="kepek/baekdu.jpg" alt="Call of Baekdu" onerror="this.style.display='none';">
+          </div>
+          <h3>백두의 소환 (Call of Baekdu)</h3>
+          <p>구룡 (Guryong) • 2025</p>
+        </div>
+
+        <div class="card" data-category="metal" data-album="decalius_loneliness">
+          <div class="card-img">
+            <img src="kepek/dehumanizing.jpg" alt="Dehumanizing Loneliness" onerror="this.style.display='none';">
+          </div>
+          <h3>Dehumanizing Loneliness</h3>
+          <p>Decalius • 2020</p>
+        </div>
+
+        <div class="card" data-category="rock" data-album="lp_hybrid">
+          <div class="card-img">
+            <img src="kepek/hybridtheory.jpg" alt="Hybrid Theory" onerror="this.style.display='none';">
+          </div>
+          <h3>Hybrid Theory</h3>
+          <p>Linkin Park • 2000</p>
+        </div>
+
+      </section>
+    </div>
+
+    <div id="album-view" class="view-section">
+      <div class="back-btn" onclick="closeAlbum()">
+        <i class="fa-solid fa-arrow-left"></i> Vissza a könyvtárhoz
+      </div>
+
+      <div class="album-header">
+        <div class="album-header-img" id="detail-img">
+            </div>
+        <div class="album-info">
+          <h4>Album</h4>
+          <h1 id="detail-title">Cím</h1>
+          <p id="detail-meta">Előadó • Év • X dal</p>
+        </div>
+      </div>
+
+      <div class="track-list" id="track-container">
+        </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+  // --- ADATBÁZIS ---
+  const albumsData = {
+    "metallica_mop": {
+      title: "Master of Puppets",
+      artist: "Metallica",
+      year: "1986",
+      img: "kepek/masterofpuppets.jpg",
+      color: "#ff0000",
+      tracks: [
+        { title: "Battery", file: "tabs/metallica/battery.html" },
+        { title: "Master of Puppets", file: "metal/mop.html" }, 
+        { title: "The Thing That Should Not Be", file: "tabs/metallica/thing.html" },
+        { title: "Welcome Home(Sanitarium)", file: "tabs/metallica/home.html" },
+        { title: "Orion", file: "tabs/metallica/orion.html" },
+        { title: "Damage, Inc.", file: "tabs/metallica/damage.html" },
+        { title: "Disposable Heroes", file: "tabs/metallica/heroes.html" },
+        { title: "Leper Messiah", file: "tabs/metallica/leper.html" }
+      ]
+    },
+    "bfmv_fever": {
+      title: "Fever",
+      artist: "Bullet For My Valentine",
+      year: "2010",
+      img: "kepek/fever.jpg",
+      color: "#ff0000",
+      tracks: [
+        { title: "Your Betrayal", file: "tabs/bfmv/yourbetrayal.html" },
+        { title: "Fever", file: "tabs/bfmv/fever.html" },
+        { title: "The Last Fight", file: "tabs/bfmv/lastfight.html" },
+        { title: "Bittersweet Memories", file: "tabs/bfmv/bittersweet.html" },
+        { title: "A Place Where You Belong", file: "tabs/bfmv/place.html" },
+        { title: "Pleasure and Pain", file: "tabs/bfmv/pain.html" },
+        { title: "Alone", file: "tabs/bfmv/alone.html" },
+        { title: "Breaking Out, Breaking Down", file: "tabs/bfmv/breaking.html" },
+        { title: "Dignity", file: "tabs/bfmv/dignity.html" },
+        { title: "Begging for Mercy", file: "tabs/bfmv/begging.html"},
+        { title: "Pretty on the Outside", file: "tabs/bfmv/pretty.html" }
+      ]
+    },
+    "bfmv_poison": {
+      title: "The Poison",
+      artist: "Bullet For My Valentine",
+      year: "2005",
+      img: "kepek/thepoison.jpg",
+      color: "#ff0000", 
+      tracks: [
+        { title: "Tears Don't Fall", file: "tabs/bfmv/tears.html" },
+        { title: "4 Words (To Choke Upon)", file: "tabs/bfmv/4words.html" },
+        { title: "Suffocating Under Words of Sorrow", file: "tabs/bfmv/suffocating.html" },
+        { title: "Her Voice Resides", file: "tabs/bfmv/voice.html" },
+        { title: "Hit the Floor", file: "tabs/bfmv/floor.html" },
+        { title: "Room 409", file: "tabs/bfmv/room409.html" },
+        { title: "The Poison", file: "tabs/bfmv/thepoison.html" },
+        { title: "10 Years Today", file: "tabs/bfmv/10yearstoday.html" },
+        { title: "Cries in Vain", file: "tabs/bfmv/cries.html" },
+        { title: "Spit You Out", file: "tabs/bfmv/spit.html" },
+        { title: "The End", file: "tabs/bfmv/theend.html" }
+      ]
+    },
+    "slipknot_ahig": {
+      title: "All Hope Is Gone",
+      artist: "Slipknot",
+      year: "2008",
+      img: "kepek/allhopeisgone.jpg",
+      color: "#ff0000", // Metal szín
+      tracks: [
+        { title: "Psychosocial", file: "tabs/slipknot/psychosocial.html" },
+        { title: "Dead Memories", file: "tabs/slipknot/deadmemories.html" },
+        { title: "Snuff", file: "tabs/slipknot/snuff.html" },
+        { title: "Sulfur", file: "tabs/slipknot/sulfur.html" },
+        { title: "Gematria (The Killing Name)", file: "tabs/slipknot/gematria.html" },
+        { title: ".execute.", file: "tabs/slipknot/execute.html" },
+        { title: "Vendetta", file: "tabs/slipknot/vendetta.html" },
+        { title: "Butcher's Hook", file: "tabs/slipknot/hook.html" },
+        { title: "Gehenna", file: "tabs/slipknot/gehenna.html" },
+        { title: "This Cold Black", file: "tabs/slipknot/cold.html" },
+        { title: "All Hope Is Gone", file: "tabs/slipknot/hope.html" },
+        { title: "Wherein Lies Continue", file: "tabs/slipknot/lies.html" }
+      ]
+    },
+    "synestia_edda": {
+      title: "The Poetic Edda",
+      artist: "Synestia & Disembodied Tyrant",
+      year: "2024",
+      img: "kepek/thepoeticedda.jpg",
+      color: "#ff0000", // Metal szín
+      tracks: [
+        { title: "The Poetic Edda", file: "tabs/synestia/edda.html" },
+        { title: "I, The Devourer", file: "tabs/synestia/devourer.html" },
+        { title: "Winter", file: "tabs/synestia/winter.html" },
+        { title: "Death Empress", file: "tabs/synestia/empress.html" }
+      ]
+    },
+    "tfk_end": {
+      title: "The End Is Where We Begin",
+      artist: "Thousand Foot Krutch",
+      year: "2012",
+      img: "kepek/theendiswherewebegin.jpg",
+      color: "#22c55e", // Rock szín (zöld)
+      tracks: [
+        { title: "War of Change", file: "tabs/tfk/warofchange.html" },
+        { title: "Courtesy Call", file: "tabs/tfk/courtesy.html" },
+        { title: "Be Somebody", file: "tabs/tfk/besomebody.html" },
+        { title: "Light Up the Sky", file: "tabs/tfk/lightup.html" },
+        { title: "We Are", file: "tabs/tfk/weare.html" },
+        { title: "The End Is Where We Begin", file: "tabs/tfk/theend.html" },
+        { title: "I Get Wicked", file: "tabs/tfk/wicked.html" },
+        { title: "Fly on the Wall", file: "tabs/tfk/fly.html" },
+        { title: "Down", file: "tabs/tfk/down.html" }
+      ]
+    },
+    /* REMOVED: slayer_reign & nirvana_never were here */
+    "blade_rotten": {
+      title: "Rotten in Loneliness",
+      artist: "Blade and Bath",
+      year: "2021",
+      img: "kepek/rotten.jpg",
+      color: "#ff0000",
+      tracks: [
+        { title: "Rotten in Loneliness", file: "tabs/blade/rotten.html" },
+        { title: "Escapism", file: "tabs/blade/escapism.html" },
+        { title: "Coldness", file: "tabs/blade/coldness.html" },
+        { title: "Memories", file: "tabs/blade/memories.html" },
+        { title: "Self-Destruction", file: "tabs/blade/self.html" }
+      ]
+    },
+    "ghost_loather": {
+      title: "Self Loather",
+      artist: "Ghost Bath",
+      year: "2021",
+      img: "kepek/selfloather.jpg",
+      color: "#ff0000",
+      tracks: [
+        { title: "Convince Me to Bleed", file: "tabs/ghostbath/convince.html" },
+        { title: "Hide from the Sun", file: "tabs/ghostbath/hide.html" },
+        { title: "Shrines of Bone", file: "tabs/ghostbath/shrines.html" },
+        { title: "Sanguine Mask", file: "tabs/ghostbath/sanguine.html" },
+        { title: "A Crystal Lattice", file: "tabs/ghostbath/crystal.html" },
+        { title: "Sinew and Vein", file: "tabs/ghostbath/sinew.html" }
+      ]
+    },
+    "p4_scrapes": {
+      title: "Scrapes from the Past",
+      artist: "Psychonaut 4",
+      year: "2022",
+      img: "kepek/scrapes.jpg",
+      color: "#ff0000",
+      tracks: [
+        { title: "Serial Lier", file: "tabs/p4/serial.html" },
+        { title: "My Despair", file: "tabs/p4/despair.html" },
+        { title: "Parasite", file: "tabs/p4/parasite.html" },
+        { title: "Lethargie", file: "tabs/p4/lethargie.html" },
+        { title: "Eyes of a Homeless Dog", file: "tabs/p4/eyes.html" },
+        { title: "Personal Forest", file: "tabs/p4/forest.html" }
+      ]
+    },
+    "guryong_baekdu": {
+      title: "백두의 소환 (Call of Baekdu)",
+      artist: "구룡 (Guryong)",
+      year: "2025",
+      img: "kepek/baekdu.jpg",
+      color: "#ff0000",
+      tracks: [
+        { title: "구중승천 (Ascension)", file: "tabs/guryong/ascension.html" },
+        { title: "백두의 소환 (Call of Baekdu)", file: "tabs/guryong/baekdu.html" },
+        { title: "왕조의 용맹 (Bravery of the Dynasty)", file: "tabs/guryong/bravery.html" }
+      ]
+    },
+    "decalius_loneliness": {
+      title: "Dehumanizing Loneliness",
+      artist: "Decalius",
+      year: "2020",
+      img: "kepek/dehumanizing.jpg",
+      color: "#ff0000",
+      tracks: [
+        { title: "Dehumanizing Loneliness", file: "tabs/decalius/dehumanizing.html" },
+        { title: "Shotgun", file: "tabs/decalius/shotgun.html" },
+        { title: "Excluded From Humanity", file: "tabs/decalius/excluded.html" },
+        { title: "A Miserable Life", file: "tabs/decalius/miserable.html" }
+      ]
+    },
+    "lp_hybrid": {
+      title: "Hybrid Theory",
+      artist: "Linkin Park",
+      year: "2000",
+      img: "kepek/hybridtheory.jpg",
+      color: "#22c55e", 
+      tracks: [
+        { title: "Papercut", file: "tabs/lp/papercut.html" },
+        { title: "One Step Closer", file: "tabs/lp/onestep.html" },
+        { title: "With You", file: "tabs/lp/withyou.html" },
+        { title: "Points of Authority", file: "tabs/lp/points.html" },
+        { title: "Crawling", file: "tabs/lp/crawling.html" },
+        { title: "Runaway", file: "tabs/lp/runaway.html" },
+        { title: "By Myself", file: "tabs/lp/bymyself.html" },
+        { title: "In the End", file: "tabs/lp/intheend.html" },
+        { title: "A Place for My Head", file: "tabs/lp/place.html" },
+        { title: "Forgotten", file: "tabs/lp/forgotten.html" },
+        { title: "Cure for the Itch", file: "tabs/lp/cure.html" },
+        { title: "Pushing Me Away", file: "tabs/lp/pushing.html" }
+      ]
+    },
+  };
+
+  // --- LOGIKA ---
+
+  const libraryView = document.getElementById("library-view");
+  const albumView = document.getElementById("album-view");
+  const cards = document.querySelectorAll(".card[data-album]");
+  const searchInput = document.querySelector(".search input");
+  const links = document.querySelectorAll(".category-link");
+
+  // Kártya kattintás kezelése
+  cards.forEach(card => {
+    card.addEventListener("click", () => {
+      const albumId = card.dataset.album;
+      openAlbum(albumId);
+    });
+  });
+
+  // Album megnyitása
+  function openAlbum(id) {
+    const data = albumsData[id];
+    if(!data) return;
+
+    // 1. Nézet váltás
+    libraryView.classList.remove("active-view");
+    albumView.classList.add("active-view");
+    
+    // 2. Header kitöltése
+    document.getElementById("detail-title").innerText = data.title;
+    document.getElementById("detail-meta").innerText = `${data.artist} • ${data.year} • ${data.tracks.length} dal`;
+    
+    // Kép betöltése
+    const imgContainer = document.getElementById("detail-img");
+    imgContainer.innerHTML = `<img src="${data.img}" alt="${data.title}">`;
+    imgContainer.style.boxShadow = `0 4px 60px ${data.color}66`; // Szines glow effekt a kép mögé
+
+    // 3. Háttér színátmenet a main-en (Spotify effekt)
+    const main = document.querySelector("main");
+    main.style.background = `linear-gradient(180deg, ${data.color}44 0%, var(--bg) 400px)`;
+
+    // 4. Tracklist generálása
+    const container = document.getElementById("track-container");
+    container.innerHTML = `
+      <div class="track-header">
+        <span>#</span>
+        <span>Cím</span>
+        <span style="text-align:right"><i class="fa-regular fa-clock"></i></span>
+      </div>
+    `;
+
+    data.tracks.forEach((track, index) => {
+      const row = document.createElement("a");
+      row.className = "track-row";
+      row.href = track.file; // Ez visz a TAB oldalra
+      
+      row.innerHTML = `
+        <div class="num">${index + 1}</div>
+        <div class="title">
+          ${track.title}
+          <span>${data.artist}</span>
+        </div>
+        <div class="action">
+          <span class="btn-play">TAB</span>
+        </div>
+      `;
+      container.appendChild(row);
+    });
+  }
+
+  // Vissza a főoldalra
+  function closeAlbum() {
+    albumView.classList.remove("active-view");
+    libraryView.classList.add("active-view");
+    
+    // Reset background
+    document.querySelector("main").style.background = `linear-gradient(180deg, #202020 0%, var(--bg) 100%)`;
+  }
+
+  function goHome() {
+    closeAlbum();
+  }
+
+  // --- SZŰRÉS ---
+  function applyFilters(categoryFilter, searchText) {
+    cards.forEach(card => {
+      const category = card.dataset.category;
+      const text = card.innerText.toLowerCase();
+      
+      const matchCategory = (categoryFilter === "all") || (category === categoryFilter);
+      const matchSearch = text.includes(searchText);
+
+      if (matchCategory && matchSearch) {
+        card.style.display = "flex";
+      } else {
+        card.style.display = "none";
+      }
+    });
+  }
+
+  let activeFilter = "all";
+  
+  links.forEach(link => {
+    link.addEventListener("click", (e) => {
+      if(link.getAttribute("target") === "_blank") return;
+      e.preventDefault();
+      
+      if(albumView.classList.contains("active-view")) {
+        closeAlbum();
+      }
+
+      links.forEach(l => l.classList.remove("active"));
+      link.classList.add("active");
+      activeFilter = link.dataset.filter;
+      
+      applyFilters(activeFilter, searchInput.value.toLowerCase());
+    });
+  });
+
+  searchInput.addEventListener("input", (e) => {
+    if(albumView.classList.contains("active-view")) {
+      closeAlbum();
+    }
+    applyFilters(activeFilter, e.target.value.toLowerCase());
+  });
+
+</script>
+
+</body>
+</html>
